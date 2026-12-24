@@ -14,10 +14,11 @@ A plain countdown comes from the target aura. A tilde marks an estimate. Turn on
 
 Extract the release ZIP into Interface/AddOns so that RhuulVoiceAlerts contains the TOC file. Enable EllesmereUI and Rhuul Voice Alerts. Log in on a Warrior.
 
-- /rva opens settings outside combat.
+- Open Options > AddOns > Rhuul Voice Alerts or type /rva outside combat.
+- Drag the guide or settings window to move both. They share a saved position.
 - /rva armor, /rva demo and /rva clap select an ability.
 - /rva unlock lets you drag all three bars. Use /rva lock when done.
 - /rva test plays the five bundled clips. Only the three debuff timers trigger automatic alerts.
 - /rva info opens the guide. Use /rva changes or /rva previews for a specific tab.
 
-Settings are saved per character. The login message appears only in your own chat window.
+Settings are saved per character. The private welcome appears shortly after login or /reload.

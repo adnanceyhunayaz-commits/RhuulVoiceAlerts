@@ -1,3 +1,9 @@
+# v2.3.3
+
+- Open settings, the guide or bar positioning from Options > AddOns > Rhuul Voice Alerts on a Warrior.
+- Drag the Info window on any tab. Its position is shared with Settings and saved per character.
+- Show a short private welcome 1.5 seconds after entering the world on login or UI reload, once per UI session.
+
 # v2.3.2
 
 ## Added
