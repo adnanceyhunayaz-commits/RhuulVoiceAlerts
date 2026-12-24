@@ -1,0 +1,21 @@
+# v2.3.2
+
+## Added
+
+- Open Description, Changelog and Previews from the Info button or /rva info.
+- Jump straight to release notes with /rva changes or view sample timers with /rva previews.
+- A private Warrior login message displays the installed version and command shortcuts.
+
+## Changed
+
+- Added author and icon metadata. Existing timer settings, targeting logic and voice files are unchanged.
+
+# v2.3.1
+
+- Kept enabled bars visible while switching between hostile targets in combat.
+- Added a short delay before clearing known aura times after a target change.
+
+# v2.3.0
+
+- Shared the settings window position between all three abilities.
+- Added simultaneous bar positioning and corrected Demo Shout and Thunder Clap audio.
