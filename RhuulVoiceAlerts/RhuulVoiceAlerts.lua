@@ -1,4 +1,4 @@
--- Rhuul Voice Alerts 2.3.3 / WoW Forever
+-- Rhuul Voice Alerts 2.4.0 / WoW Forever
 local _, class=UnitClass("player")
 local media=LibStub and LibStub("LibSharedMedia-3.0",true)
 local paths={}
@@ -11,7 +11,7 @@ local function play(i)
     local ok=PlaySoundFile(paths[i],"Master")
     if ok==false then print("Rhuul - unable to play "..paths[i]) end
 end
-local version=(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("RhuulVoiceAlerts","Version")) or "2.3.3"
+local version=(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("RhuulVoiceAlerts","Version")) or "2.4.0"
 local info,showInfo
 local function welcome()
     local msg="|cffffb74d[Rhuul Voice Alerts]|r |cff54dfbcv"..version.." ready|r   |cff88ff77/rva|r Settings   |cff88ff77/rva info|r Guide"
@@ -105,7 +105,7 @@ end
 local secret=issecretvalue or function() return false end
 local defaults={x=0,y=-105,width=270,height=36,font=15,opacity=100,
     normal=2,warning=1,threshold=10,icon=true,bar=true,label=true,voice=true,
-    strict=false,off=false,reverse=false,segments=false}
+    stacks=true,strict=false,off=false,reverse=false,segments=false}
 local colors={{1,.24,.19},{1,.65,.16},{.27,.84,.69},{.32,.69,1},{.76,.53,1},{.97,.97,1}}
 local gold,light,muted=colors[2],{.98,.99,1},{.73,.79,.86}
 local dark,card,edge={.044,.064,.10},{.087,.119,.174},{.18,.23,.31}
@@ -173,6 +173,11 @@ local function makeView(parent,real)
     v.timer=text(b,"",14,light)
     v.label:ClearAllPoints();v.label:SetPoint("LEFT",b,"LEFT",9,0)
     v.timer:ClearAllPoints();v.timer:SetPoint("RIGHT",b,"RIGHT",-9,0)
+    if index==1 then
+        v.stacks=text(b,"",15,gold)
+        v.stacks:ClearAllPoints()
+        v.stacks:SetPoint("RIGHT",b,"RIGHT",-58,0)
+    end
     v.lines={}
     for i=1,4 do v.lines[i]=rect(b,dark,"ARTWORK",.65) end
     v.marker=rect(b,light,"ARTWORK",.9)
@@ -181,9 +186,9 @@ local function makeView(parent,real)
     if real then
         local ok=pcall(function()
             local ak=EllesmereUI.AuraKit
-            ak.styles[style]={width=54,height=54,durationFontSize=20,
-                durationPoint="CENTER",durationRelPoint="CENTER",durationX=0,durationY=2,
-                stackFontSize=16,stackX=-2,stackY=1,stackColor={r=1,g=.83,b=.22}}
+            ak.styles[style]={width=54,height=54,durationFontSize=index==1 and 17 or 20,
+                durationPoint="CENTER",durationRelPoint="CENTER",durationX=0,durationY=index==1 and 11 or 2,
+                stackFontSize=index==1 and 23 or 16,stackX=-2,stackY=1,stackColor={r=1,g=.83,b=.22}}
             v.native=ak.CreateContainer(v.icon,"target",{point={"CENTER",v.icon,"CENTER",0,0},
                 groups={{key=style,filter={"HARMFUL"},maxFrameCount=1,
                 candidateFilters={includeSpellIDs=ids},style=style,
@@ -217,6 +222,15 @@ local function layout(v)
     v.label:SetFont(STANDARD_TEXT_FONT,math.min(fs,math.floor((P.width-76)/7.8)),"OUTLINE")
     v.timer:SetFont(STANDARD_TEXT_FONT,fs,"OUTLINE")
     v.label:SetShown(P.label)
+    if v.stacks then
+        v.stacks:SetShown(P.stacks)
+        v.stacks:SetFont(STANDARD_TEXT_FONT,math.min(fs,16),"OUTLINE")
+        if P.stacks then
+            v.label:SetText(P.width<222 and "Sunder" or cfg.label)
+            v.label:SetFont(STANDARD_TEXT_FONT,math.min(fs,P.width<222 and 12 or 15),"OUTLINE")
+            v.timer:SetFont(STANDARD_TEXT_FONT,math.min(fs,16),"OUTLINE")
+        else v.label:SetText(cfg.label) end
+    end
     for i,q in ipairs(v.lines) do
         q:ClearAllPoints();q:SetSize(2,h);q:SetPoint("CENTER",v.b,"LEFT",P.width*i/5,0)
         q:SetShown(P.segments)
@@ -224,9 +238,16 @@ local function layout(v)
     v.marker:ClearAllPoints();v.marker:SetSize(2,h)
     v.marker:SetPoint("CENTER",v.b,"LEFT",P.width*(P.reverse and 1-P.threshold/cfg.duration or P.threshold/cfg.duration),0)
 end
-local function draw(v,left,estimated)
+local function stackDisplay(v,n)
+    if not v.stacks or not P.stacks then return end
+    local c=not n and muted or n==5 and mint or n<=1 and colors[1] or gold
+    v.stacks:SetText(n and (n.."/5") or "?/5")
+    v.stacks:SetTextColor(unpack(c))
+end
+local function draw(v,left,estimated,n)
     v.b:SetShown(left~=nil and (P.bar or (v==view and not v.native)))
     if not left then return end
+    stackDisplay(v,n or (v~=view and 5 or nil))
     local col=colors[left<=P.threshold and P.warning or P.normal]
     v.b:SetStatusBarColor(col[1]*.61,col[2]*.61,col[3]*.61,1)
     v.b:SetValue(left)
@@ -264,10 +285,27 @@ local function readAura()
     local a=C_UnitAuras.GetAuraDataBySpellName("target",name,"HARMFUL")
     if secret(a) then return end
     if not a then return 0 end
-    if secret(a.expirationTime) then return end
-    return a.expirationTime
+    local count
+    if index==1 then
+        local n=a.applications
+        if not secret(n) and type(n)=="number" and n>=0 and n<=5 then
+            count=math.max(1,n)
+        end
+    end
+    if secret(a.expirationTime) then return nil,count end
+    if not a.expirationTime or a.expirationTime<=0 then return nil,count end
+    return a.expirationTime,count
 end
-local function empty(state,caption)
+-- A successful cast is not proof of a hit. Keep each old timer intact
+-- until the target aura confirms the result or a short grace period ends.
+local pending,failed={},{}
+local pruneAt=0
+local failures={MISS=true,DODGE=true,PARRY=true,IMMUNE=true,RESIST=true}
+local function solo()
+    return not IsInGroup() and not UnitExists("pet")
+end
+local function empty(state,caption,n)
+    stackDisplay(view,n)
     mode=state
     view.b:SetShown(P.bar or not view.native)
     view.b:SetValue(0)
@@ -280,28 +318,46 @@ local function update()
         draw(view,nil);mode="Idle";return
     end
     local k,now=key(),GetTime()
+    if now>=pruneAt then
+        pruneAt=now+5
+        for unit,t in pairs(failed) do if now-t>1 then failed[unit]=nil end end
+        for unit,x in pairs(records) do if now>=x.ends then records[unit]=nil end end
+        for unit,x in pairs(pending) do if now>=x.at+cfg.duration then pending[unit]=nil end end
+    end
     local r=records[k]
-    local ok,expires=pcall(readAura)
+    local ok,expires,count=pcall(readAura)
     local live=ok and expires and expires>now
-    local absent=ok and expires==0
+    local absent=ok and expires==0 and solo()
+    local cast=pending[k]
+    local waiting=cast and now<cast.at+.45
     if live then
         if not r or math.abs(expires-r.ends)>.5 then r={};records[k]=r end
         r.ends=expires
         r.real=true
-    elseif r and (now>=r.ends or (absent and r.real and now>=settleUntil)) then
-        records[k]=nil
-        r=nil
+        pending[k]=nil
+    else
+        if cast and not waiting then
+            pending[k]=nil
+            if not absent and not P.strict and not (r and r.real and r.ends>now) then
+                r={ends=cast.at+cfg.duration}
+                records[k]=r
+            end
+        end
+        if r and (now>=r.ends or (absent and now>=settleUntil and not waiting)) then
+            records[k]=nil
+            r=nil
+        end
     end
     if not live and (not r or P.strict) then
-        if now<settleUntil then empty("Updating","...")
-        elseif absent then empty("Missing","--")
-        else empty("Unavailable","?") end
+        if now<settleUntil or waiting then empty("Updating","...",count)
+        elseif absent then empty("Missing","--",0)
+        else empty("Unavailable","?",count) end
         return
     end
     local left=r.ends-now
     mode=live and "Aura" or "Estimate"
-    draw(view,left,not live)
-    if not live and now<settleUntil then return end
+    draw(view,left,not live,count)
+    if not live and (waiting or now<settleUntil) then return end
     if left<=P.threshold and not r.warned then
         r.warned=true
         if P.voice then cue(function()
@@ -443,9 +499,9 @@ if index==1 then
             section(1,24,"Warrior debuffs","Track Sunder Armor, Demoralizing Shout and Thunder Clap.","Each bar follows your current hostile target in combat.")
             section(1,142,"Voice alerts","Choose a warning time and color for each ability.","Use /rva test to hear the sound samples.")
             section(1,260,"Reading the bars","~ estimated time     -- absent     ? unavailable     ... updating","Aura Only hides estimates. Use /rva unlock to move all bars.")
-            section(2,24,"v"..version.."   /   Settings and login","Find Rhuul Voice Alerts in Options > AddOns. Drag this window.","Your private greeting appears after login or UI reload.")
-            section(2,142,"v2.3.2   /   Addon guide","Open the guide with /rva info or the Info button.","Use /rva previews to see example timers.")
-            section(2,260,"v2.3.1   /   Target switching","Bars stay visible while switching hostile targets in combat.","Known targets retain their own remaining times.")
+            section(2,24,"v"..version.."   /   Sunder stacks","Track target stacks from any Warrior. ?/5 means unknown.","A cast alone never increases the stack count. No new sounds.")
+            section(2,142,"v2.3.3   /   Settings and login","Open Options > AddOns > Rhuul Voice Alerts.","Drag the guide to move it with the settings window.")
+            section(2,260,"v2.3.2   /   Addon guide","Use /rva info to open this guide.","Use /rva previews for sample timers.")
             local p=panels[3]
             text(p,"Example timers",18,light,22,24)
             text(p,"Default colors and a 10-second warning",14,muted,22,55)
@@ -458,7 +514,7 @@ if index==1 then
                 local col=colors[seconds<=10 and 1 or (j==2 and 4 or 2)]
                 bar:SetStatusBarColor(col[1]*.61,col[2]*.61,col[3]*.61,1)
                 bar:SetValue(seconds)
-                text(bar,c.label,16,light,12,14)
+                text(bar,j==1 and "Sunder Armor     5/5" or c.label,16,light,12,14)
                 local t=text(bar,seconds.."s",16,light)
                 t:ClearAllPoints();t:SetPoint("RIGHT",bar,"RIGHT",-12,0)
             end
@@ -495,7 +551,8 @@ local function buildMenu()
     text(top,"LIVE PREVIEW",12,mint,18,17)
     local phase=false
     local function preview()
-        draw(sample,phase and math.max(1,P.threshold-2) or math.max(21,P.threshold+1),false)
+        draw(sample,phase and math.max(1,P.threshold-2) or math.max(21,P.threshold+1),false,phase and 2 or 5)
+        if index==1 then sample.count:SetText(phase and "2" or "5") end
     end
     local normal=button(top,"Normal",394,10,78,26,function() phase=false;refresh() end)
     local sw=button(top,"Warning",476,10,88,26,function() phase=true;refresh() end)
@@ -516,7 +573,8 @@ local function buildMenu()
     toggle(b,"Label","label",18,141,113);toggle(b,"Segments","segments",151,141,113)
     toggle(b,"Reverse","reverse",18,172,113);toggle(b,"Voice","voice",151,172,113)
     slider(b,"Warn at","threshold",18,214,3,20," s")
-    toggle(b,"Aura Only","strict",18,260,246)
+    toggle(b,"Aura Only","strict",18,260,index==1 and 113 or 246)
+    if index==1 then toggle(b,"Stacks","stacks",151,260,113) end
     text(b,"Hide estimated timers marked with ~",12,muted,18,294)
     local enable=button(window,"",20,542,116,34,function() P.off=not P.off;refresh();sync() end)
     button(window,"Test voice",146,542,128,34,function() cue();phase=true;refresh();demo() end)
@@ -605,9 +663,10 @@ for _,e in ipairs({"PLAYER_ENTERING_WORLD","PLAYER_REGEN_DISABLED","PLAYER_REGEN
 end
 f:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED","player")
 f:RegisterUnitEvent("UNIT_AURA","target")
+pcall(f.RegisterUnitEvent,f,"UNIT_COMBAT","target")
 f:SetScript("OnEvent",function(_,event,unit,castGUID,spell)
     if event=="PLAYER_ENTERING_WORLD" then
-        init();records={};findPlate();sync()
+        init();records,pending,failed={},{},{};findPlate();sync()
     elseif not root then return
     elseif event=="PLAYER_REGEN_DISABLED" then
         if info then info:Hide() end
@@ -615,28 +674,40 @@ f:SetScript("OnEvent",function(_,event,unit,castGUID,spell)
         findPlate();window:Hide();edit(false,false);sync()
         if not ticker and not P.off then ticker=C_Timer.NewTicker(.1,update) end
     elseif event=="PLAYER_REGEN_ENABLED" then
-        records={}
+        records,pending,failed={},{},{}
         if ticker then ticker:Cancel();ticker=nil end
         draw(view,nil);mode="Idle"
     elseif event=="PLAYER_TARGET_CHANGED" then
-        records[unknown]=nil
+        records[unknown],pending[unknown],failed[unknown]=nil,nil,nil
         settleUntil=GetTime()+.35
         findPlate()
         update()
     elseif event=="NAME_PLATE_UNIT_REMOVED" then
-        records[unit]=nil
+        records[unit],pending[unit],failed[unit]=nil,nil,nil
         if plate==unit then plate=nil;update() end
     elseif event=="NAME_PLATE_UNIT_ADDED" then
         if not plate and key()==unknown and matchesTarget(unit) then
             plate=unit
+            pending[unit],pending[unknown]=pending[unknown],nil
             records[unit]=records[unknown]
             records[unknown]=nil
             update()
         end
     elseif event=="UNIT_AURA" then
         if unit=="target" and ticker then update() end
-    elseif unit=="player" and not secret(spell) and ids[spell] and UnitExists("target") then
-        records[key()]={ends=GetTime()+cfg.duration}
+    elseif event=="UNIT_COMBAT" then
+        -- The event has no attacker or spell ID. Never attribute raid misses.
+        if unit=="target" and solo() and not secret(castGUID) and failures[castGUID] then
+            local k,now=key(),GetTime()
+            failed[k]=now
+            if pending[k] and now-pending[k].at<=.22 then pending[k]=nil end
+        end
+    elseif event=="UNIT_SPELLCAST_SUCCEEDED" and unit=="player" and not secret(spell)
+        and ids[spell] and UnitExists("target") and UnitCanAttack("player","target") then
+        local k,now=key(),GetTime()
+        if not (failed[k] and now-failed[k]<=.12 and solo()) then
+            pending[k]={at=now}
+        end
     end
 end)
 local function command(msg)
