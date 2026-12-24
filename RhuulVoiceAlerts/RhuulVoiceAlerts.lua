@@ -1,4 +1,4 @@
--- Rhuul Voice Alerts 2.3.2 / WoW Forever
+-- Rhuul Voice Alerts 2.3.3 / WoW Forever
 local _, class=UnitClass("player")
 local media=LibStub and LibStub("LibSharedMedia-3.0",true)
 local paths={}
@@ -11,13 +11,56 @@ local function play(i)
     local ok=PlaySoundFile(paths[i],"Master")
     if ok==false then print("Rhuul - unable to play "..paths[i]) end
 end
-local version=(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("RhuulVoiceAlerts","Version")) or "2.3.2"
+local version=(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("RhuulVoiceAlerts","Version")) or "2.3.3"
 local info,showInfo
+local function welcome()
+    local msg="|cffffb74d[Rhuul Voice Alerts]|r |cff54dfbcv"..version.." ready|r   |cff88ff77/rva|r Settings   |cff88ff77/rva info|r Guide"
+    local chat=DEFAULT_CHAT_FRAME or ChatFrame1
+    if chat and chat.AddMessage then chat:AddMessage(msg) else print(msg) end
+end
+local function registerOptions()
+    local panel=CreateFrame("Frame","RhuulVoiceSettingsPanel",UIParent)
+    panel.name="Rhuul Voice Alerts"
+    panel:Hide()
+    local function line(y,style,label)
+        local t=panel:CreateFontString(nil,"ARTWORK",style)
+        t:SetPoint("TOPLEFT",20,-y);t:SetText(label)
+    end
+    line(20,"GameFontNormalLarge",panel.name.."  v"..version)
+    line(58,"GameFontHighlight","Sunder Armor, Demoralizing Shout and Thunder Clap")
+    line(84,"GameFontHighlightSmall","Configure your Warrior timers outside combat. Settings are saved per character.")
+    local function action(y,title,cmd)
+        local b=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
+        b:SetSize(226,30);b:SetPoint("TOPLEFT",20,-y);b:SetText(title)
+        b:SetScript("OnClick",function()
+            if InCombatLockdown() then print("Rhuul - open settings after combat.");return end
+            local parent=SettingsPanel or InterfaceOptionsFrame
+            if parent and parent:IsShown() then
+                if HideUIPanel then HideUIPanel(parent) else parent:Hide() end
+            end
+            SlashCmdList.RHUULVOICE(cmd)
+        end)
+    end
+    action(125,"Open Settings","")
+    action(165,"Info & Changelog","info")
+    action(205,"Unlock All Bars","unlock")
+    line(270,"GameFontHighlightSmall","/rva    Settings       /rva info    Guide       /rva test    Sound check")
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        local category=Settings.RegisterCanvasLayoutCategory(panel,panel.name)
+        Settings.RegisterAddOnCategory(category)
+    elseif InterfaceOptions_AddCategory then InterfaceOptions_AddCategory(panel) end
+end
 local login=CreateFrame("Frame")
 login:RegisterEvent("PLAYER_LOGIN")
-login:SetScript("OnEvent",function(self)
-    self:UnregisterEvent("PLAYER_LOGIN")
-    print("|cffffb74dRhuul Voice Alerts|r |cff54dfbcv"..version.." loaded.|r  |cff88ff77/rva|r Settings   |cff88ff77/rva info|r What's new & previews")
+login:RegisterEvent("PLAYER_ENTERING_WORLD")
+local greeted=false
+login:SetScript("OnEvent",function(self,event)
+    self:UnregisterEvent(event)
+    if event=="PLAYER_LOGIN" then registerOptions()
+    elseif not greeted then
+        greeted=true
+        C_Timer.After(1.5,welcome)
+    end
 end)
 local configs={
  {id=11597,key="Sunder",label="Sunder Armor",short="Sunder",duration=30,ids={[7386]=true,[7405]=true,[8380]=true,[11596]=true,[11597]=true}},
@@ -355,6 +398,23 @@ local function palette(p,label,k,y)
         controls[#controls+1]=function() rim:SetShown(P[k]==j) end
     end
 end
+local function bindMenuDrag(frame)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart",function() anchor:StartMoving() end)
+    local function saveMenu()
+        anchor:StopMovingOrSizing()
+        local x,y=anchor:GetCenter()
+        local cx,cy=UIParent:GetCenter()
+        local ratio=UIParent:GetEffectiveScale()/anchor:GetEffectiveScale()
+        if x and cx then
+            local dx,dy=x-cx*ratio,y-cy*ratio
+            RhuulVoicePrefs.menuX=dx;RhuulVoicePrefs.menuY=dy
+            anchor:ClearAllPoints();anchor:SetPoint("CENTER",UIParent,"CENTER",dx,dy)
+        end
+    end
+    frame:SetScript("OnDragStop",saveMenu)
+    frame:SetScript("OnHide",function() anchor:StopMovingOrSizing() end)
+end
 if index==1 then
     local panels,tabs={},{}
     showInfo=function(n)
@@ -363,7 +423,7 @@ if index==1 then
         pages[active].close()
         if not info then
             info=CreateFrame("Frame","RhuulVoiceInfo",anchor)
-            info:SetAllPoints(anchor);info:EnableMouse(true)
+            info:SetAllPoints(anchor);info:EnableMouse(true);bindMenuDrag(info)
             table.insert(UISpecialFrames,"RhuulVoiceInfo")
             shape(info,"Card",dark):SetAllPoints()
             text(info,"Rhuul Voice Alerts",23,light,24,20)
@@ -383,9 +443,9 @@ if index==1 then
             section(1,24,"Warrior debuffs","Track Sunder Armor, Demoralizing Shout and Thunder Clap.","Each bar follows your current hostile target in combat.")
             section(1,142,"Voice alerts","Choose a warning time and color for each ability.","Use /rva test to hear the sound samples.")
             section(1,260,"Reading the bars","~ estimated time     -- absent     ? unavailable     ... updating","Aura Only hides estimates. Use /rva unlock to move all bars.")
-            section(2,24,"v"..version.."   /   Addon guide","Open this guide with /rva info or the Info button.","A private login message shows your version and shortcuts.")
-            section(2,142,"v2.3.1   /   Target switching","Bars stay visible when you switch hostile targets in combat.","Returning to a known target restores its remaining time.")
-            section(2,260,"v2.3.0   /   Layout and sound","The settings pages share one window position.","Unlock all three bars together and test each voice separately.")
+            section(2,24,"v"..version.."   /   Settings and login","Find Rhuul Voice Alerts in Options > AddOns. Drag this window.","Your private greeting appears after login or UI reload.")
+            section(2,142,"v2.3.2   /   Addon guide","Open the guide with /rva info or the Info button.","Use /rva previews to see example timers.")
+            section(2,260,"v2.3.1   /   Target switching","Bars stay visible while switching hostile targets in combat.","Known targets retain their own remaining times.")
             local p=panels[3]
             text(p,"Example timers",18,light,22,24)
             text(p,"Default colors and a 10-second warning",14,muted,22,55)
@@ -421,21 +481,7 @@ local function buildMenu()
     end
     window=CreateFrame("Frame","RhuulAlertsOptions"..cfg.key,anchor)
     window:Hide();window:SetAllPoints(anchor);window:EnableMouse(true)
-    window:RegisterForDrag("LeftButton")
-    window:SetScript("OnDragStart",function() anchor:StartMoving() end)
-    local function saveMenu()
-        anchor:StopMovingOrSizing()
-        local x,y=anchor:GetCenter()
-        local cx,cy=UIParent:GetCenter()
-        local ratio=UIParent:GetEffectiveScale()/anchor:GetEffectiveScale()
-        if x and cx then
-            local dx,dy=x-cx*ratio,y-cy*ratio
-            RhuulVoicePrefs.menuX=dx;RhuulVoicePrefs.menuY=dy
-            anchor:ClearAllPoints();anchor:SetPoint("CENTER",UIParent,"CENTER",dx,dy)
-        end
-    end
-    window:SetScript("OnDragStop",saveMenu)
-    window:SetScript("OnHide",function() anchor:StopMovingOrSizing() end)
+    bindMenuDrag(window)
     table.insert(UISpecialFrames,"RhuulAlertsOptions"..cfg.key)
     shape(window,"Card",dark):SetAllPoints()
     text(window,"RHUUL   /   VOICE ALERTS",11,mint,21,9)
