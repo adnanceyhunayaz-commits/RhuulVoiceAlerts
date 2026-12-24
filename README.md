@@ -6,6 +6,12 @@ Warrior debuff timers and voice reminders for World of Warcraft Forever. Built b
 
 Follow Sunder Armor, Demoralizing Shout and Thunder Clap while fighting. Switch enemies with Tab and return to a known target to see its remaining time. Each bar has its own warning threshold, color, position and voice toggle.
 
+## Sunder Armor stacks
+
+Open /rva armor and toggle **Stacks** to show the count on the bar. Red means zero or one, amber means two through four, and green means five. Normal preview shows 5/5 and Warning shows 2/5. Stack changes are silent.
+
+The current target aura includes applications from other Warriors. If the count is unavailable the bar shows ?/5. Keep Icon enabled for the separate game-rendered count. In groups an empty aura list is inconclusive. Solo miss detection uses a short timing window and can confuse simultaneous attacks. Aura Only hides unconfirmed timers.
+
 ## Read the timers
 
 A plain countdown comes from the target aura. A tilde marks an estimate. Turn on Aura Only to hide estimates. The bar shows -- when the effect is absent, ... while data updates and ? when timing is unavailable. When the game withholds target identity or aura data, an exact countdown may be unavailable.

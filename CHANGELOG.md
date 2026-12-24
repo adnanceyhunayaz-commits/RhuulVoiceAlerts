@@ -1,3 +1,10 @@
+# v2.4.0
+
+- Added a visual Sunder Armor counter. Toggle Stacks under /rva armor. No new voice cues.
+- Read the current target's stack count and expiration when available, including other Warriors' refreshes. Unknown stacks show ?/5.
+- Wait up to 0.45 seconds before estimating a cast. Prefer confirmed timers and ignore ambiguous group misses. Solo miss, dodge, parry, resist and immune checks are best effort.
+- Existing sound files and character preferences are preserved.
+
 # v2.3.3
 
 - Open settings, the guide or bar positioning from Options > AddOns > Rhuul Voice Alerts on a Warrior.
