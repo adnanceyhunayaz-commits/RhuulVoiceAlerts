@@ -1,3 +1,9 @@
+# v2.4.1
+
+- Added target-bound duration bars for Thunder Clap and Demoralizing Shout when switching to a second affected enemy.
+- The game can draw the timer even when Lua cannot read it. This visual fallback does not trigger voice alerts or infer hits on nearby enemies.
+- Preserved Sunder Armor tracking, existing sounds and settings.
+
 # v2.4.0
 
 - Added a visual Sunder Armor counter. Toggle Stacks under /rva armor. No new voice cues.

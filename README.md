@@ -12,6 +12,10 @@ Open /rva armor and toggle **Stacks** to show the count on the bar. Red means ze
 
 The current target aura includes applications from other Warriors. If the count is unavailable the bar shows ?/5. Keep Icon enabled for the separate game-rendered count. In groups an empty aura list is inconclusive. Solo miss detection uses a short timing window and can confuse simultaneous attacks. Aura Only hides unconfirmed timers.
 
+## Switching targets after an area attack
+
+Thunder Clap and Demoralizing Shout can use a separate game-rendered target bar when the usual timer is unavailable. It follows the selected enemy even if the icon is disabled. This requires EllesmereUI AuraKit with duration bar support. Game-rendered fallback bars use the normal color and threshold marker. They do not provide Lua with a time for a voice cue.
+
 ## Read the timers
 
 A plain countdown comes from the target aura. A tilde marks an estimate. Turn on Aura Only to hide estimates. The bar shows -- when the effect is absent, ... while data updates and ? when timing is unavailable. When the game withholds target identity or aura data, an exact countdown may be unavailable.
