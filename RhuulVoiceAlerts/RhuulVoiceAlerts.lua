@@ -1,4 +1,4 @@
--- Rhuul Voice Alerts 2.4.0 / WoW Forever
+-- Rhuul Voice Alerts 2.4.1 / WoW Forever
 local _, class=UnitClass("player")
 local media=LibStub and LibStub("LibSharedMedia-3.0",true)
 local paths={}
@@ -11,7 +11,7 @@ local function play(i)
     local ok=PlaySoundFile(paths[i],"Master")
     if ok==false then print("Rhuul - unable to play "..paths[i]) end
 end
-local version=(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("RhuulVoiceAlerts","Version")) or "2.4.0"
+local version=(C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("RhuulVoiceAlerts","Version")) or "2.4.1"
 local info,showInfo
 local function welcome()
     local msg="|cffffb74d[Rhuul Voice Alerts]|r |cff54dfbcv"..version.." ready|r   |cff88ff77/rva|r Settings   |cff88ff77/rva info|r Guide"
@@ -164,6 +164,75 @@ end
 local function place()
     root:ClearAllPoints();root:SetPoint("CENTER",UIParent,"CENTER",P.x,P.y)
 end
+-- A nameplate can show an aura even when Lua cannot read its duration.
+-- Bind a separate target slot to the bar. Only the engine shows its children
+-- while that spell is present. Never infer hits from proximity or plate count.
+local function bindAreaBar(v)
+    local ak=EllesmereUI.AuraKit
+    local keyName=style.."TargetDuration"
+    local layer=CreateFrame("Frame",nil,v.b)
+    layer:SetAllPoints(v.b)
+    layer:EnableMouse(false)
+    layer:Hide()
+    local function paint(_,d)
+        local b=d.rvaBar
+        if not b then return end
+        local col=colors[P.normal]
+        b:SetStatusBarColor(col[1]*.61,col[2]*.61,col[3]*.61,1)
+        b:SetReverseFill(P.reverse)
+        local fs=math.min(P.font,P.height-5)
+        d.rvaLabel:SetFont(STANDARD_TEXT_FONT,math.min(fs,math.floor((P.width-76)/7.8)),"OUTLINE")
+        d.rvaLabel:SetShown(P.label)
+        d.rvaTimer:SetFont(STANDARD_TEXT_FONT,fs,"OUTLINE")
+        for i,q in ipairs(d.rvaLines) do
+            q:SetShown(P.segments)
+            q:ClearAllPoints()
+            q:SetSize(2,P.height)
+            q:SetPoint("CENTER",b,"LEFT",P.width*i/5,0)
+        end
+        local f=P.threshold/cfg.duration
+        d.rvaMarker:ClearAllPoints()
+        d.rvaMarker:SetSize(2,P.height)
+        d.rvaMarker:SetPoint("CENTER",b,"LEFT",P.width*(P.reverse and 1-f or f),0)
+    end
+    local function bind(button,d)
+        if button.SetMouseClickEnabled then button:SetMouseClickEnabled(false) end
+        if button.SetMouseMotionEnabled then button:SetMouseMotionEnabled(false) end
+        button:SetAllPoints(layer)
+        local b=CreateFrame("StatusBar",nil,button)
+        b:Hide()
+        b:SetAllPoints(button)
+        b:SetStatusBarTexture(white)
+        rect(b,dark):SetAllPoints()
+        local timer=text(b,"",14,light)
+        timer:ClearAllPoints();timer:SetPoint("RIGHT",b,"RIGHT",-9,0)
+        local label=text(b,cfg.label,14,light)
+        label:ClearAllPoints();label:SetPoint("LEFT",b,"LEFT",9,0)
+        d.rvaLabel,d.rvaTimer=label,timer
+        d.rvaLines={}
+        for i=1,4 do d.rvaLines[i]=rect(b,dark,"ARTWORK",.65) end
+        d.rvaMarker=rect(b,light,"ARTWORK",.9)
+        local opts={}
+        if Enum and Enum.StatusBarTimerDirection then opts.direction=Enum.StatusBarTimerDirection.RemainingTime end
+        if Enum and Enum.StatusBarInterpolation then opts.interpolation=Enum.StatusBarInterpolation.Immediate end
+        if not pcall(button.SetDurationBar,button,b,opts) and not pcall(button.SetDurationBar,button,b,{}) then return end
+        local fmt=ak.GetDurationFormatter and ak.GetDurationFormatter(true)
+        local args=ak.BuildDurationTextOpts and ak.BuildDurationTextOpts(fmt) or {}
+        if not ak.SetDurationTextSafe(button,timer,args) then return end
+        d.rvaBar=b
+        paint(button,d)
+        b:Show()
+    end
+    ak.styles[keyName]={width=1,height=1,noRegions=true,applyExtra=paint}
+    v.areaContainer=ak.CreateContainer(layer,"target",{
+        point={"CENTER",layer,"CENTER",0,0},
+        slots={{key=keyName,style=keyName,filter={"HARMFUL"},
+            candidateFilters={includeSpellIDs=ids},
+            sortMethod=AuraContainerSortMethod.ImportantOnly,
+            extraInit=function(button,d) pcall(bind,button,d) end}}})
+    v.areaLayer=layer
+    v.areaStyle=keyName
+end
 local function makeView(parent,real)
     local v={host=parent}
     local b=CreateFrame("StatusBar",nil,parent)
@@ -197,6 +266,7 @@ local function makeView(parent,real)
         end)
         if not ok then print("Rhuul: AuraKit icon unavailable. Timer bar still enabled.") end
     end
+    if real and index~=1 then pcall(bindAreaBar,v) end
     v.fake=CreateFrame("Frame",nil,v.icon)
     v.fake:SetAllPoints(v.icon)
     local icon=v.fake:CreateTexture(nil,"ARTWORK")
@@ -208,6 +278,9 @@ local function makeView(parent,real)
     return v
 end
 local function layout(v)
+    if v.areaStyle and not InCombatLockdown() then
+        pcall(EllesmereUI.AuraKit.Restyle,v.areaStyle)
+    end
     local h=P.height
     local size=math.max(36,h)
     local hasBar=P.bar or (v==view and not v.native)
@@ -245,6 +318,7 @@ local function stackDisplay(v,n)
     v.stacks:SetTextColor(unpack(c))
 end
 local function draw(v,left,estimated,n)
+    if v.areaLayer and not left then v.areaLayer:Hide() end
     v.b:SetShown(left~=nil and (P.bar or (v==view and not v.native)))
     if not left then return end
     stackDisplay(v,n or (v~=view and 5 or nil))
@@ -299,6 +373,7 @@ end
 -- A successful cast is not proof of a hit. Keep each old timer intact
 -- until the target aura confirms the result or a short grace period ends.
 local pending,failed={},{}
+local lastAreaCast=nil
 local pruneAt=0
 local failures={MISS=true,DODGE=true,PARRY=true,IMMUNE=true,RESIST=true}
 local function solo()
@@ -306,6 +381,7 @@ local function solo()
 end
 local function empty(state,caption,n)
     stackDisplay(view,n)
+    if view.areaLayer then view.areaLayer:Show() end
     mode=state
     view.b:SetShown(P.bar or not view.native)
     view.b:SetValue(0)
@@ -357,6 +433,10 @@ local function update()
     local left=r.ends-now
     mode=live and "Aura" or "Estimate"
     draw(view,left,not live,count)
+    -- A later AoE on another target may have refreshed this old estimate.
+    local stale=not live and lastAreaCast and r.ends<lastAreaCast+cfg.duration-.5
+    if view.areaLayer then view.areaLayer:SetShown(stale==true) end
+    if stale then return end
     if not live and (waiting or now<settleUntil) then return end
     if left<=P.threshold and not r.warned then
         r.warned=true
@@ -499,9 +579,9 @@ if index==1 then
             section(1,24,"Warrior debuffs","Track Sunder Armor, Demoralizing Shout and Thunder Clap.","Each bar follows your current hostile target in combat.")
             section(1,142,"Voice alerts","Choose a warning time and color for each ability.","Use /rva test to hear the sound samples.")
             section(1,260,"Reading the bars","~ estimated time     -- absent     ? unavailable     ... updating","Aura Only hides estimates. Use /rva unlock to move all bars.")
-            section(2,24,"v"..version.."   /   Sunder stacks","Track target stacks from any Warrior. ?/5 means unknown.","A cast alone never increases the stack count. No new sounds.")
-            section(2,142,"v2.3.3   /   Settings and login","Open Options > AddOns > Rhuul Voice Alerts.","Drag the guide to move it with the settings window.")
-            section(2,260,"v2.3.2   /   Addon guide","Use /rva info to open this guide.","Use /rva previews for sample timers.")
+            section(2,24,"v"..version.."   /   Area debuffs","Tab to another affected enemy to see its own remaining time.","Thunder Clap and Demo Shout can use the game timer directly.")
+            section(2,142,"v2.4.0   /   Sunder stacks","Track target stacks from any Warrior. ?/5 means unknown.","A cast alone never increases the stack count. No new sounds.")
+            section(2,260,"v2.3.3   /   Settings and login","Open Options > AddOns > Rhuul Voice Alerts.","Drag the guide to move it with the settings window.")
             local p=panels[3]
             text(p,"Example timers",18,light,22,24)
             text(p,"Default colors and a 10-second warning",14,muted,22,55)
@@ -666,7 +746,7 @@ f:RegisterUnitEvent("UNIT_AURA","target")
 pcall(f.RegisterUnitEvent,f,"UNIT_COMBAT","target")
 f:SetScript("OnEvent",function(_,event,unit,castGUID,spell)
     if event=="PLAYER_ENTERING_WORLD" then
-        init();records,pending,failed={},{},{};findPlate();sync()
+        init();records,pending,failed,lastAreaCast={},{},{},nil;findPlate();sync()
     elseif not root then return
     elseif event=="PLAYER_REGEN_DISABLED" then
         if info then info:Hide() end
@@ -674,7 +754,7 @@ f:SetScript("OnEvent",function(_,event,unit,castGUID,spell)
         findPlate();window:Hide();edit(false,false);sync()
         if not ticker and not P.off then ticker=C_Timer.NewTicker(.1,update) end
     elseif event=="PLAYER_REGEN_ENABLED" then
-        records,pending,failed={},{},{}
+        records,pending,failed,lastAreaCast={},{},{},nil
         if ticker then ticker:Cancel();ticker=nil end
         draw(view,nil);mode="Idle"
     elseif event=="PLAYER_TARGET_CHANGED" then
@@ -705,6 +785,7 @@ f:SetScript("OnEvent",function(_,event,unit,castGUID,spell)
     elseif event=="UNIT_SPELLCAST_SUCCEEDED" and unit=="player" and not secret(spell)
         and ids[spell] and UnitExists("target") and UnitCanAttack("player","target") then
         local k,now=key(),GetTime()
+        if index~=1 then lastAreaCast=now end
         if not (failed[k] and now-failed[k]<=.12 and solo()) then
             pending[k]={at=now}
         end

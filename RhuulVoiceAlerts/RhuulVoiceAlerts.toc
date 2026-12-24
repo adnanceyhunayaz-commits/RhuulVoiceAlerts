@@ -1,9 +1,7 @@
 ## Interface: 16001
 ## Title: Rhuul Voice Alerts
 ## Notes: Target debuff bars for Sunder Armor, Demoralizing Shout and Thunder Clap.
-## Version: 2.4.0
-## Author: Rhuul Stoneoath
-## IconTexture: Interface\Icons\Ability_Warrior_DefensiveStance
+## Version: 2.4.1
 ## Author: Rhuul Stoneoath
 ## IconTexture: Interface\Icons\Ability_Warrior_DefensiveStance
 ## Dependencies: EllesmereUI
